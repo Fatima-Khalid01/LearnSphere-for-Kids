@@ -675,10 +675,23 @@ let SID=null;const STAFF=()=>PROF&&(PROF.role==='admin'||(PROF.role==='principal
 async function whoami(){const{data}=await sb.auth.getSession();ME=data.session?.user||null;PROF=ME?(await sb.from('profiles').select('*').eq('id',ME.id).maybeSingle()).data:null;SID=PROF&&PROF.role==='student'?ME.id:null}
 const crumb=t=>`<div class="crumb">Home &rsaquo; ${t}</div>`;
 async function stuPortal(){await whoami();
- if(!ME){app.innerHTML=crumb('Student')+`<div class="pcard auth"><div class="avs">${['s1','s2','s3'].map(i=>AV(i,64)).join('')}</div><h2>Student sign in</h2><input id="sn" placeholder="Your name (for new account)"><input id="se" type="email" placeholder="Email" autocomplete="email"><input id="sp" type="password" placeholder="Password (6+ characters)" autocomplete="current-password"><div class="pr"><button id="sli">Log in</button><button class="ghost" id="ssu">Create account</button></div><p class="pe" id="sm"></p></div>`;
+ if(!ME){app.innerHTML=crumb('Student')+`<div class="pcard auth"><div class="avs">${['s1','s2','s3'].map(i=>AV(i,64)).join('')}</div><h2>Student sign in</h2><input id="sn" placeholder="Your name (for new account)"><input id="se" type="email" placeholder="Email" autocomplete="email"><input id="sp" type="password" placeholder="Password (6+ characters)" autocomplete="current-password"><div class="pr"><button id="sli">Log in</button><button class="ghost" id="ssu">Create account</button></div><p class="pe">Separate Student aur Admin accounts ke liye alag email addresses use karo.</p><p class="pe" id="sm"></p></div>`;
   const m=t=>$('#sm').textContent=t;
-  $('#sli').onclick=async()=>{const r=await sb.auth.signInWithPassword({email:$('#se').value.trim(),password:$('#sp').value});r.error?m(r.error.message):stuPortal()};
-  $('#ssu').onclick=async()=>{const r=await sb.auth.signUp({email:$('#se').value.trim(),password:$('#sp').value,options:{data:{full_name:$('#sn').value.trim(),want:'student'}}});r.error?m(r.error.message):(r.data.session?stuPortal():m('Account created. Check your email to confirm, then log in.'))};go();return}
+  $('#sli').onclick=async()=>{
+   const email=$('#se').value.trim(),password=$('#sp').value;
+   if(!email||!password)return m('Email aur password dono enter karo.');
+   const r=await sb.auth.signInWithPassword({email,password});
+   if(r.error)m(friendly(r.error));else await route();
+  };
+  $('#ssu').onclick=async()=>{
+   const name=$('#sn').value.trim(),email=$('#se').value.trim(),password=$('#sp').value;
+   if(!name||!email||password.length<6)return m('Name, valid email aur kam az kam 6-character password enter karo.');
+   m('Account request submit ho rahi hai…');
+   const r=await sb.auth.signUp({email,password,options:{data:{full_name:name,want:'student'}}});
+   if(r.error){m(friendly(r.error));return}
+   if(r.data.session){await route();return}
+   m('Signup request receive hui, lekin abhi login session nahi mila. Agar ye NEW email hai to Inbox/Spam mein verification link check karke confirm karo. Agar ye email pehle Admin account ke liye use hui thi, to pehla password hi use karo — signup dobara karne se naya account ya naya password nahi banta. Separate Student account ke liye different email use karo.');
+  };go();return}
  if(!PROF||PROF.role!=='student'){app.innerHTML=crumb('Student')+'<div class="pcard">This area is for students. Teachers and admins use their own apps.<div class="pr"><button class="ghost" id="lo2">Log out</button></div></div>';$('#lo2').onclick=async()=>{await sb.auth.signOut();SID=null;stuPortal()};go();return}
  const progressResult=await sb.from('progress').select('*').eq('student_id',ME.id).order('updated_at',{ascending:false});if(progressResult.error){app.innerHTML=crumb('Student')+'<div class="pcard">Your saved progress could not be retrieved: '+esc(progressResult.error.message)+'</div>';return}const pr=progressResult.data||[],tot=pr.reduce((a,x)=>a+x.total,0),sc=pr.reduce((a,x)=>a+x.score,0),pc=tot?Math.round(sc/tot*100):0;
  app.innerHTML=crumb('Student')+`<div class="pcard who">${AV(PROF.full_name||ME.email,72)}<div><b>${esc(PROF.full_name||ME.email)}</b><br><small>Student</small></div><button class="ghost" id="lo2">Log out</button></div>
@@ -762,7 +775,7 @@ const ORD=['en','ur','wd','ma','mo','wp','ge','ps','gu','er','ud','is','iu'];
 SUBJ.sort((a,b)=>ORD.indexOf(a.id)-ORD.indexOf(b.id));
 
 /* ---- Separate Student, Teacher and Admin login flows ---- */
-const friendly=e=>{const m=(e&&e.message)||String(e);return /invalid login/i.test(m)?'Email or password is not right.':/not confirmed/i.test(m)?'This email is not confirmed yet. Check your inbox.':/already registered|already been registered/i.test(m)?'This email already has an account. Tap Log in.':/password should|at least 6/i.test(m)?'Password needs at least 6 characters.':/rate limit|too many/i.test(m)?'Too many tries. Wait one minute and try again.':/fetch|network|load failed/i.test(m)?'Cannot reach the database. Check your internet connection.':/valid email|invalid format/i.test(m)?'Please type a correct email address.':m};
+const friendly=e=>{const m=(e&&e.message)||String(e);return /invalid login/i.test(m)?'Email/password match nahi hua. Agar ye email pehle use ki thi, pehla wala password hi chalega; dobara signup karne se password change nahi hota.':/not confirmed/i.test(m)?'Email abhi confirm nahi hui. Inbox ya Spam mein verification link check karo.':/already registered|already been registered/i.test(m)?'Ye email pehle se registered hai. Sign in karo; separate student account ke liye different email use karo.':/password should|at least 6/i.test(m)?'Password kam az kam 6 characters ka hona chahiye.':/rate limit|too many/i.test(m)?'Bohat zyada attempts. Ek minute baad dobara try karo.':/fetch|network|load failed/i.test(m)?'Database se connection nahi ho raha. Internet check karo.':/valid email|invalid format/i.test(m)?'Valid email address likho.':m};
 const updAcc=()=>{const b=$('#nAcc');if(b)b.textContent=PROF?'👤 '+(PROF.full_name||'My account').split(' ')[0]:'👤 Login'};
 
 async function route(){
