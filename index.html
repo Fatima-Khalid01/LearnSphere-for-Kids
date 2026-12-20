@@ -373,16 +373,25 @@ function teacherView(){const adm=PROF.role==='admin'||PROF.role==='principal',mi
  return `<div class="pgrid">${adm?cl:''}${sj}${mt}</div><div id="pm" class="pm"></div>`}
 async function adminView(){const t=(await sb.from('profiles').select('*').eq('role','teacher').order('created_at')).data||[];TEACH=t;
  return `<div class="pcard"><h3>👩‍🏫 Teachers</h3><div class="feat"><div><span>${t.length}</span>Teachers</div><div><span>${DB.classes.length}</span>Classes</div><div><span>${DB.subjects.length}</span>Subjects</div><div><span>${DB.materials.length}</span>Materials</div></div>
- <h3 style="margin-top:14px">Create a teacher account</h3><input id="tn" placeholder="Teacher name"><input id="te" type="email" placeholder="Teacher email"><input id="tp" type="text" placeholder="Password (6+ characters)"><button data-add="teacher">Create teacher</button>
+ <h3 style="margin-top:14px">Create a teacher account</h3><input id="tn" placeholder="Teacher name"><input id="te" type="email" placeholder="Teacher email"><input id="tp" type="password" autocomplete="new-password" placeholder="Temporary password (6+ characters)"><button data-add="teacher">Create teacher</button>
  ${t.length?`<ul class="pl">${t.map(x=>`<li>${AV(x.full_name||x.id,40)}<span>${esc(x.full_name||'Unnamed teacher')}</span><button data-ap="${x.id}:${!x.approved}">${x.approved?'Remove access':'Approve'}</button></li>`).join('')}</ul>`:'<p class="pe">No teachers yet.</p>'}</div>`+teacherView()}
-async function portal(mode){const {data}=await sb.auth.getSession();ME=data.session?.user||null;PROF=null;
- if(ME)PROF=(await sb.from('profiles').select('*').eq('id',ME.id).maybeSingle()).data;await loadDB();if(!ME)return authView(mode);
- const adm=PROF?.role==='admin'||PROF?.role==='principal',ok=adm||PROF?.approved,nm=PROF?.full_name||ME.email;
- let h=`<div class="crumb">Home › ${mode==='admin'?'Admin':'Teacher'} App</div><div class="pcard who">${AV(nm,72)}<div><b>${esc(nm)}</b><br><small>${adm?'Admin':ok?'Teacher':'Teacher, waiting for approval'}</small></div><button class="ghost" id="lo">Log out</button></div>`;
- if(mode==='admin'&&!adm)h+='<div class="pcard">This area is only for admins. Open the Teacher App instead.</div>';
- else if(!ok)h+='<div class="pcard">An admin needs to approve your account before you can add lessons.</div>';
+async function portal(mode){
+ const {data}=await sb.auth.getSession();ME=data.session?.user||null;PROF=null;
+ if(ME)PROF=(await sb.from('profiles').select('*').eq('id',ME.id).maybeSingle()).data;
+ await loadDB();
+ if(!ME)return authView(mode);
+ const isAdmin=PROF?.role==='admin'||(PROF?.role==='principal'&&PROF?.active===true);
+ const isApprovedTeacher=PROF?.role==='teacher'&&PROF?.approved===true&&PROF?.active===true;
+ const nm=PROF?.full_name||ME.email;
+ let h='<div class="crumb">Home › '+(mode==='admin'?'Admin':'Teacher')+' App</div><div class="pcard who">'+AV(nm,72)+'<div><b>'+esc(nm)+'</b><br><small>'+(isAdmin?'Admin':isApprovedTeacher?'Teacher':'Access pending')+'</small></div><button class="ghost" id="lo">Log out</button></div>';
+ if(mode==='admin'&&!isAdmin)h+='<div class="pcard">This area is only for an active school admin or principal account.</div>';
+ else if(mode==='teacher'&&PROF?.role!=='teacher')h+='<div class="pcard">This is not a teacher account. Please use the correct login page.</div>';
+ else if(mode==='teacher'&&!isApprovedTeacher)h+='<div class="pcard">Your teacher account is waiting for admin approval or has been disabled.</div>';
  else h+=mode==='admin'?await adminView():teacherView();
- app.innerHTML=h;$('#lo').onclick=async()=>{await sb.auth.signOut();portal(mode)};bindPortal(mode);go()}
+ app.innerHTML=h;
+ $('#lo').onclick=async()=>{await sb.auth.signOut();whoami();authView(mode)};
+ bindPortal(mode);go()
+}
 function bindPortal(mode){const m=t=>{const e=$('#pm');if(e)e.textContent=t};
  app.querySelectorAll('[data-del]').forEach(b=>b.onclick=async()=>{const [t,id]=b.dataset.del.split(':'),r=await sb.from(t).delete().eq('id',id);r.error?m(r.error.message):portal(mode)});
  app.querySelectorAll('[data-ap]').forEach(b=>b.onclick=async()=>{const [id,v]=b.dataset.ap.split(':'),r=await sb.from('profiles').update({approved:v==='true',active:v==='true'}).eq('id',id);r.error?m(r.error.message):portal(mode)});
@@ -740,22 +749,58 @@ MA.n='Math with Pictures & Algebra';
 const ORD=['en','ur','wd','ma','mo','wp','ge','ps','gu','er','ud','is','iu'];
 SUBJ.sort((a,b)=>ORD.indexOf(a.id)-ORD.indexOf(b.id));
 
-/* ---- one simple Login for students, teachers and admins ---- */
-const friendly=e=>{const m=(e&&e.message)||String(e);return /invalid login/i.test(m)?'Email or password is not right. New here? Tap "Create student account".':/not confirmed/i.test(m)?'This email is not confirmed yet. In Supabase turn Confirm email OFF (see the guide), then try again.':/already registered|already been registered/i.test(m)?'This email already has an account. Tap Log in.':/password should|at least 6/i.test(m)?'Password needs at least 6 characters.':/rate limit|too many/i.test(m)?'Too many tries. Wait one minute and try again.':/fetch|network|load failed/i.test(m)?'Cannot reach the database. Check the internet, and the Supabase URL and key in the file.':/valid email|invalid format/i.test(m)?'Please type a correct email, like name@gmail.com':m};
+/* ---- Separate Student, Teacher and Admin login flows ---- */
+const friendly=e=>{const m=(e&&e.message)||String(e);return /invalid login/i.test(m)?'Email or password is not right.':/not confirmed/i.test(m)?'This email is not confirmed yet. Check your inbox.':/already registered|already been registered/i.test(m)?'This email already has an account. Tap Log in.':/password should|at least 6/i.test(m)?'Password needs at least 6 characters.':/rate limit|too many/i.test(m)?'Too many tries. Wait one minute and try again.':/fetch|network|load failed/i.test(m)?'Cannot reach the database. Check your internet connection.':/valid email|invalid format/i.test(m)?'Please type a correct email address.':m};
 const updAcc=()=>{const b=$('#nAcc');if(b)b.textContent=PROF?'👤 '+(PROF.full_name||'My account').split(' ')[0]:'👤 Login'};
-async function route(){await whoami();updAcc();if(!ME)return loginView();
- if(!PROF){app.innerHTML=crumb('Login')+'<div class="pcard">You are logged in, but the database setup is not finished. Run the setup SQL in Supabase (see the guide), then log in again.<div class="pr"><button id="lo9">Log out</button></div></div>';$('#lo9').onclick=async()=>{await sb.auth.signOut();route()};return}
- PROF.role==='student'?stuPortal():portal(PROF.role==='admin'||PROF.role==='principal'?'admin':'teacher')}
-function loginView(){app.innerHTML=crumb('Login')+`<div class="pcard auth"><div class="avs">${['s1','t2','s3'].map(i=>AV(i,64)).join('')}</div><h2>Log in</h2><p class="pe">Students, teachers and admins all log in here.</p><input id="lem" type="email" placeholder="Email" autocomplete="email"><input id="lpw" type="password" placeholder="Password" autocomplete="current-password"><input id="lnm" placeholder="Your name (only for a new student account)"><div class="pr"><button id="lgo">Log in</button><button class="ghost" id="lnew">Create student account</button></div><div id="lmsg" class="pm"></div><div class="pr"><button class="ghost" id="lhp">Need help? Setup steps</button></div></div>`;
- const m=t=>$('#lmsg').textContent=t,em=()=>$('#lem').value.trim(),pw=()=>$('#lpw').value;
- $('#lgo').onclick=async()=>{if(!em()||!pw())return m('Type your email and password.');m('Please wait...');try{const r=await sb.auth.signInWithPassword({email:em(),password:pw()});r.error?m(friendly(r.error)):route()}catch(e){m(friendly(e))}};
- $('#lnew').onclick=async()=>{if(!$('#lnm').value.trim())return m('Type your name in the third box first.');if(!em()||pw().length<6)return m('Type your email and a password of 6 or more characters.');m('Please wait...');try{const r=await sb.auth.signUp({email:em(),password:pw(),options:{data:{full_name:$('#lnm').value.trim(),want:'student'}}});if(r.error)return m(friendly(r.error));r.data.session?route():m('Account created! Now tap Log in.')}catch(e){m(friendly(e))}};
- $('#lhp').onclick=helpModal;$('#lpw').onkeydown=e=>{if(e.key==='Enter')$('#lgo').click()};go()}
-authView=function(){loginView()};
-{const _sp=stuPortal;stuPortal=async function(){await whoami();if(!ME)return loginView();return _sp()}}
-['nTch','nAdm','nStu'].forEach(i=>{const b=$('#'+i);if(b)b.remove()});
-$('nav').insertAdjacentHTML('beforeend','<button id="nAcc">👤 Login</button>');$('#nAcc').onclick=route;whoami().then(updAcc);
 
+async function route(){
+ await whoami();updAcc();
+ if(!ME){loginView();return}
+ if(!PROF){
+  app.innerHTML=crumb('Login')+'<div class="pcard">Your login exists, but its LearnSphere profile could not be retrieved. Please contact the school admin.<div class="pr"><button id="lo9">Log out</button></div></div>';
+  $('#lo9').onclick=async()=>{await sb.auth.signOut();loginView()};return
+ }
+ if(PROF.role==='student'){await stuPortal();return}
+ if(PROF.role==='teacher'){
+  if(PROF.approved!==true||PROF.active!==true){
+   app.innerHTML=crumb('Teacher App')+'<div class="pcard">Your teacher account is waiting for admin approval or has been disabled.<div class="pr"><button id="lo9">Log out</button></div></div>';
+   $('#lo9').onclick=async()=>{await sb.auth.signOut();loginView()};return
+  }
+  await portal('teacher');return
+ }
+ if(PROF.role==='admin'||(PROF.role==='principal'&&PROF.active===true)){await portal('admin');return}
+ app.innerHTML=crumb('Login')+'<div class="pcard">This account does not have an active LearnSphere role.<div class="pr"><button id="lo9">Log out</button></div></div>';
+ $('#lo9').onclick=async()=>{await sb.auth.signOut();loginView()}
+}
+
+function loginView(){
+ app.innerHTML=crumb('Login')+
+ '<section class="pcard"><h2 style="text-align:center;color:var(--navy)">Welcome to LearnSphere</h2>'+
+ '<p class="pe" style="text-align:center">Choose the login page for your school account.</p>'+
+ '<div class="pgrid">'+
+ '<div class="pcard auth"><div class="big">🎒</div><h3>Student Portal</h3><p>Learn, play quizzes and view saved progress.</p><button id="pickStudent">Student Login</button></div>'+
+ '<div class="pcard auth"><div class="big">🧑‍🏫</div><h3>Teacher Portal</h3><p>Open your classes and manage learning content after approval.</p><button id="pickTeacher">Teacher Login</button></div>'+
+ '<div class="pcard auth"><div class="big">🛡️</div><h3>Admin Portal</h3><p>Manage accounts, school records, attendance and reports.</p><button id="pickAdmin">Admin Login</button></div>'+
+ '</div></section>';
+ $('#pickStudent').onclick=()=>stuPortal();
+ $('#pickTeacher').onclick=()=>portal('teacher');
+ $('#pickAdmin').onclick=()=>portal('admin');
+ go()
+}
+
+/* Keep the dedicated Student login/signup screen defined in stuPortal(). */
+['nTch','nAdm','nStu','nAcc'].forEach(i=>{const b=$('#'+i);if(b)b.remove()});
+$('nav').insertAdjacentHTML('beforeend',
+ '<button id="nStu">🎒 Student Login</button>'+
+ '<button id="nTch">🧑‍🏫 Teacher Login</button>'+
+ '<button id="nAdm">🛡️ Admin Login</button>'+
+ '<button id="nPortal">My Dashboard</button>'
+);
+$('#nStu').onclick=()=>stuPortal();
+$('#nTch').onclick=()=>portal('teacher');
+$('#nAdm').onclick=()=>portal('admin');
+$('#nPortal').onclick=route;
+whoami().then(updAcc);
 home();
 
 /* LearnSphere durable records: shared admin helpers */
