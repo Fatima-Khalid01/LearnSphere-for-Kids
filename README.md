@@ -21,6 +21,21 @@ The existing school data was preserved. The database already contained five clas
 - If a host is configured to use `learning-land/` as its site root, the updated copy is available there too.
 - The original `learning-land.zip` remains untouched as a backup.
 
+## Accounts and access
+
+The application has separate **Student Login**, **Teacher Login**, and **Admin Login** pages, plus a **My Dashboard** route for signed-in users.
+
+- **Students** can register from Student Login. Supabase Auth creates the login, and the database trigger creates the linked `profiles` row with the `student` role and active status. Quiz progress is stored against that authenticated profile ID.
+- **Teachers** do not receive access just by registering. A teacher account is created from the Admin Portal and must be both approved and active before the Teacher Portal opens.
+- **Admins** use the Admin Login page. The existing active `principal` account is recognized as an administrator; an `admin` role is also supported.
+- **Student roster linking** is managed from Admin Portal → Complete school records → Student logins. Link a student's login to the matching record in the school roster so progress reports show the correct student name.
+
+## Saving and retrieving school records
+
+The Admin Portal retrieves the live records from Supabase and provides refreshable sections for the student register, student login links, teachers, attendance history, quiz/progress records, and academic records. The Attendance page saves marks against permanent student IDs and class/date attendance sessions. Student quiz completion saves scores in `progress`.
+
+All school tables have Row Level Security enabled. Existing school data is preserved; do not run the one-time bootstrap script on this project.
+
 ## Fresh Supabase setup only
 
 For a completely new, empty Supabase project:
