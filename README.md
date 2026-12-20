@@ -2,29 +2,52 @@
 
 A playful classroom learning website for children, with classes, English/Urdu/Math lessons, stories, quizzes, attendance, and teacher/admin areas.
 
+## Current Supabase connection
+
+The app is configured for the existing Supabase project:
+
+- Project ref: `xfochuexydpnxxcrmxft`
+- Project URL: `https://xfochuexydpnxxcrmxft.supabase.co`
+- Current status at the time this update was made: **ACTIVE_HEALTHY**
+- The browser uses the project's publishable key from `LEARNSPHERE_CONFIG` in `index.html`.
+
+The existing school data was preserved. The database already contained five classes, fourteen students, and four subjects. The compatibility migrations under `database/migrations/` add the missing tables used by this frontend and align the existing `principal` profile role with the Admin App.
+
+**Do not rerun `database/setup.sql` on this existing project.** It is a one-time bootstrap script for a brand-new, empty Supabase project. The existing project has a larger school schema and existing data.
+
 ## Open or deploy
 
 - Open `index.html` in a browser, or deploy the repository root using a static host such as Cloudflare Pages, Netlify, or Vercel.
-- `database/setup.sql` contains the Supabase database setup and Row Level Security policies.
-- The original `learning-land.zip` is kept as an untouched backup of the supplied project archive.
-- The same updated app and SQL are also available under `learning-land/` for hosts configured to use that folder as the site root.
+- If a host is configured to use `learning-land/` as its site root, the updated copy is available there too.
+- The original `learning-land.zip` remains untouched as a backup.
 
-## Connect Supabase
+## Fresh Supabase setup only
 
-1. Open the existing Supabase project used by this app. The configured URL is in `index.html` under `LEARNSPHERE_CONFIG`.
-2. In Supabase, open **SQL Editor → New query**.
-3. Paste the complete contents of `database/setup.sql` and press **Run**.
-4. In **Authentication → Providers → Email**, turn off email confirmation if you want admin-created teacher accounts to sign in immediately.
-5. In **Authentication → Users**, create your admin user and enable Auto Confirm.
-6. At the bottom of `database/setup.sql`, copy the commented first-admin statement, replace `YOUR_EMAIL_HERE` with the admin user's email, remove the leading SQL comment marker, and run that statement once.
-7. Open the website. The connection indicator should say **Connected**. If it shows an error, tap it for a diagnosis.
+For a completely new, empty Supabase project:
 
-The browser uses a Supabase **publishable** key. It is designed to be public; the database must be protected by the included Row Level Security policies. Never place a `sb_secret_...` or legacy `service_role` key in browser code.
+1. Open **SQL Editor → New query**.
+2. Paste the contents of `database/setup.sql` and press **Run**.
+3. In **Authentication → Users**, create the admin user and enable Auto Confirm.
+4. At the bottom of `database/setup.sql`, copy the commented first-admin statement, replace `YOUR_EMAIL_HERE` with the admin user's email, remove the leading SQL comment marker, and run that statement once.
+5. Add the new project's Project URL and publishable key to `LEARNSPHERE_CONFIG` in `index.html`.
 
-## Tables created
+The browser key is a publishable key and is intended to be public. Never place a `sb_secret_...` or legacy `service_role` key in browser code. Keep RLS enabled and use the least privileges required.
 
-`profiles`, `classes`, `subjects`, `materials`, `progress`, and `attendance_log`, plus the public `materials` Storage bucket, auth profile trigger, `is_admin()` / `is_staff()` functions, and RLS policies.
+## Database structure
 
-## Supabase SDK
+The frontend uses these tables:
 
-The page uses the current Supabase JS v2 CDN build so the `sb_publishable_...` key format is handled correctly.
+- `profiles`, `classes`, `subjects`, `materials`
+- `progress`, `attendance_log`
+
+The existing school schema may contain additional tables for students, teacher assignments, lesson content, and attendance sessions. The compatibility migrations are additive and do not drop those tables.
+
+## Compatibility updates
+
+- Recognize the existing active `principal` account as the Admin App administrator.
+- Align class creation with the existing `grade_level` column.
+- Supply the required `slug` when creating subjects.
+- Add the `progress` and `attendance_log` tables with RLS policies.
+- Ensure student sign-up creates a `student` profile, while teacher sign-up retains the `teacher` role.
+- Surface database errors instead of silently treating failed queries as empty data.
+
