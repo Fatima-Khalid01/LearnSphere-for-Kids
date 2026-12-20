@@ -7,6 +7,7 @@ A playful classroom learning website for children, with classes, English/Urdu/Ma
 - Open `index.html` in a browser, or deploy the repository root using a static host such as Cloudflare Pages, Netlify, or Vercel.
 - `database/setup.sql` contains the Supabase database setup and Row Level Security policies.
 - The original `learning-land.zip` is kept as an untouched backup of the supplied project archive.
+- The same updated app and SQL are also available under `learning-land/` for hosts configured to use that folder as the site root.
 
 ## Connect Supabase
 
