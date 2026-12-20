@@ -774,7 +774,7 @@ function lsRecordClass(id,d){
 async function lsFetchRecords(){
  const requests=[
   ['students',sb.from('students').select('*').order('roll_number')],
-  ['profiles',sb.from('profiles').select('id,full_name,role,approved,active,created_at,student_record_id').order('created_at',{ascending:false})],
+  ['profiles',sb.from('profiles').select('id,full_name,email,role,approved,active,created_at,student_record_id').order('created_at',{ascending:false})],
   ['classes',sb.from('classes').select('*').order('grade_level')],
   ['subjects',sb.from('subjects').select('*').order('created_at',{ascending:false})],
   ['materials',sb.from('materials').select('*').order('created_at',{ascending:false})],
@@ -835,9 +835,9 @@ function lsRecordAccounts(d){
  const rows=profiles.map(p=>{
   const choices=d.students.filter(s=>!linked.has(s.id)||p.student_record_id===s.id).map(s=>'<option value="'+s.id+'" '+(p.student_record_id===s.id?'selected':'')+'>'+esc(s.full_name)+' · '+esc(lsRecordClass(s.class_id,d))+' · Roll '+s.roll_number+'</option>').join('');
   const record=d.students.find(s=>s.id===p.student_record_id);
-  return '<tr><td>'+esc(p.full_name||'Student')+'</td><td>'+esc(record?record.full_name+' · '+lsRecordClass(record.class_id,d):'Not linked')+'</td><td>'+lsRecordDate(p.created_at)+'</td><td><select data-ls-link="'+p.id+'" style="font:inherit;padding:6px;border:1px solid #9cc7f5;border-radius:9px"><option value="">Not linked</option>'+choices+'</select></td></tr>';
+  return '<tr><td>'+esc(p.full_name||'Student')+'</td><td>'+esc(p.email||'Email unavailable')+'</td><td>'+esc(record?record.full_name+' · '+lsRecordClass(record.class_id,d):'Not linked')+'</td><td>'+lsRecordDate(p.created_at)+'</td><td><select data-ls-link="'+p.id+'" style="font:inherit;padding:6px;border:1px solid #9cc7f5;border-radius:9px"><option value="">Not linked</option>'+choices+'</select></td></tr>';
  }).join('');
- return '<h3>Student login accounts</h3><p class="ls-record-note">Link a student login to the matching school roster student. This lets the progress report show the correct student name.</p><div class="ls-record-table-wrap"><table class="ls-record-table"><thead><tr><th>Login name</th><th>Linked school student</th><th>Created</th><th>Link account</th></tr></thead><tbody>'+(rows||'<tr><td colspan="4">No student login profiles found.</td></tr>')+'</tbody></table></div>';
+ return '<h3>Student login accounts</h3><p class="ls-record-note">Link a student login to the matching school roster student. This lets the progress report show the correct student name.</p><div class="ls-record-table-wrap"><table class="ls-record-table"><thead><tr><th>Login name</th><th>Login email</th><th>Linked school student</th><th>Created</th><th>Link account</th></tr></thead><tbody>'+(rows||'<tr><td colspan="5">No student login profiles found.</td></tr>')+'</tbody></table></div>';
 }
 function lsRecordTeachers(d){
  const rows=d.profiles.filter(p=>p.role==='teacher').map(p=>{
