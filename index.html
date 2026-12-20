@@ -571,7 +571,9 @@ async function checkConn(){
   if(response.status===401||response.status===403)return set('bad','Invalid API key','Supabase rejected the publishable key. Check Settings → API Keys and replace the key in LEARNSPHERE_CONFIG.');
   if(response.status===404)return set('bad','Project URL error','Supabase could not find this project URL. Check the Project URL in Settings → API.');
   if(!response.ok)return set('bad','Supabase unavailable','Supabase returned HTTP '+response.status+'. Check whether the project is paused or experiencing an outage.');
-  const tables=['profiles','classes','subjects','materials','progress','attendance_log'];
+  const {data:{session}}=await sb.auth.getSession();
+  const tables=['classes','subjects','materials'];
+  if(session)tables.push('profiles','progress','attendance_log');
   const checks=await Promise.all(tables.map(t=>sb.from(t).select('id',{head:true,count:'exact'})));
   const failure=checks.find(x=>x.error);
   if(failure){
