@@ -358,8 +358,20 @@ function hintClasses(){const o=document.getElementById('hint');if(o)o.remove();
  app.querySelectorAll('.cls .cc').forEach(c=>{c.classList.remove('wig');void c.offsetWidth;c.classList.add('wig')});
  say('Pick your class first');setTimeout(()=>d.remove(),3600)}
 const _home=home,_subs=subjects;
-home=function(){_home();app.querySelectorAll('[data-n]').forEach(b=>{const a=b.querySelector('img,svg');if(a)a.outerHTML=CA(+b.dataset.n)});app.querySelectorAll('[data-s]').forEach(b=>b.onclick=()=>{if(!cls)hintClasses();else open(b.dataset.s,0,'learn')});app.insertAdjacentHTML('beforeend',teacherBlock())};
-subjects=function(){_subs();app.insertAdjacentHTML('beforeend',teacherBlock())};
+home=async function(){
+ const loaded=await loadDB();
+ _home();
+ app.querySelectorAll('[data-n]').forEach(b=>{const a=b.querySelector('img,svg');if(a)a.outerHTML=CA(+b.dataset.n)});
+ app.querySelectorAll('[data-s]').forEach(b=>b.onclick=()=>{if(!cls)hintClasses();else open(b.dataset.s,0,'learn')});
+ app.insertAdjacentHTML('beforeend',teacherBlock());
+ if(!loaded)app.insertAdjacentHTML('beforeend','<p class="pe">School learning materials could not be loaded right now. Please check your connection and refresh.</p>');
+};
+subjects=async function(){
+ const loaded=await loadDB();
+ _subs();
+ app.insertAdjacentHTML('beforeend',teacherBlock());
+ if(!loaded)app.insertAdjacentHTML('beforeend','<p class="pe">School learning materials could not be loaded right now. Please check your connection and refresh.</p>');
+};
 function authView(mode){const a=mode==='admin'?'Admin':'Teacher';
  app.innerHTML=`<div class="crumb">Home › ${a} App</div><div class="pcard auth"><div class="avs">${['t1','t2','t3'].map(i=>AV(i,64)).join('')}</div><h2>${a} sign in</h2><input id="em" type="email" placeholder="Email" autocomplete="email"><input id="pw" type="password" placeholder="Password" autocomplete="current-password"><div class="pr"><button id="li">Log in</button></div><p class="pe">${mode==='admin'?'Only the school admin can sign in here.':'Your account is created by the admin. Ask the admin for your email and password.'}</p><div id="pm" class="pm"></div></div>`;
  $('#li').onclick=async()=>{const r=await sb.auth.signInWithPassword({email:$('#em').value.trim(),password:$('#pw').value});r.error?$('#pm').textContent=r.error.message:portal(mode)};go()}
@@ -405,7 +417,7 @@ function bindPortal(mode){const m=t=>{const e=$('#pm');if(e)e.textContent=t};
   if(r.error)m(r.error.message);else{party();portal(mode)}})}
 $('nav').insertAdjacentHTML('beforeend','<button id="nTch">🧑‍🏫 Teacher App</button><button id="nAdm">🛡️ Admin App</button>');
 $('#nTch').onclick=()=>portal('teacher');$('#nAdm').onclick=()=>portal('admin');
-$('#logo').onclick=$('#nHome').onclick=home;$('#nCls').onclick=()=>{home();$('#classes').scrollIntoView()};
+$('#logo').onclick=$('#nHome').onclick=home;$('#nCls').onclick=async()=>{await home();const target=$('#classes');if(target)target.scrollIntoView()};
 /* more grammar */
 const G=(id,chs)=>SUBJ.find(s=>s.id===id).ch.push(...chs);
 G('ge',[{t:'Chapter 3: Adjectives',note:'An adjective describes a noun. It tells us what something is like.',qt:'Which one is {}?',rows:[rw('S','The sun is <b>hot</b> 🔥','the hot sun'),rw('B','The banana is <b>yellow</b> 💛','the yellow banana'),rw('W','The worm is <b>tiny</b> 🔍','the tiny worm')]},
