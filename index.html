@@ -385,11 +385,11 @@ async function portal(mode){const {data}=await sb.auth.getSession();ME=data.sess
  app.innerHTML=h;$('#lo').onclick=async()=>{await sb.auth.signOut();portal(mode)};bindPortal(mode);go()}
 function bindPortal(mode){const m=t=>{const e=$('#pm');if(e)e.textContent=t};
  app.querySelectorAll('[data-del]').forEach(b=>b.onclick=async()=>{const [t,id]=b.dataset.del.split(':'),r=await sb.from(t).delete().eq('id',id);r.error?m(r.error.message):portal(mode)});
- app.querySelectorAll('[data-ap]').forEach(b=>b.onclick=async()=>{const [id,v]=b.dataset.ap.split(':'),r=await sb.from('profiles').update({approved:v==='true'}).eq('id',id);r.error?m(r.error.message):portal(mode)});
+ app.querySelectorAll('[data-ap]').forEach(b=>b.onclick=async()=>{const [id,v]=b.dataset.ap.split(':'),r=await sb.from('profiles').update({approved:v==='true',active:v==='true'}).eq('id',id);r.error?m(r.error.message):portal(mode)});
  app.querySelectorAll('[data-add]').forEach(b=>b.onclick=async()=>{const k=b.dataset.add,v=i=>$('#'+i).value.trim();let r;
   if(k==='class'){const grade=Number(v('cg'));if(!v('cn')||!Number.isInteger(grade)||grade<1||grade>5)return m('Enter a class name and a class number from 1 to 5.');r=await sb.from('classes').insert({name:v('cn'),grade,grade_level:grade});}
   else if(k==='subject'){const name=v('sn');if(!name)return m('Enter a subject name.');const slug=name.toLowerCase().trim().replace(/[^a-z0-9]+/g,'-').replace(/^-+|-+$/g,'')+'-'+Date.now().toString(36);r=await sb.from('subjects').insert({class_id:v('sc')||null,name,slug,teacher_id:(PROF.role==='admin'||PROF.role==='principal'?(v('st')||null):ME.id)});}
-  else if(k==='teacher'){const c2=window.supabase.createClient(LEARNSPHERE_CONFIG.SUPABASE_URL,LEARNSPHERE_CONFIG.SUPABASE_PUBLISHABLE_KEY,{auth:{persistSession:false,autoRefreshToken:false}}),o=await c2.auth.signUp({email:v('te'),password:$('#tp').value,options:{data:{full_name:v('tn')}}});if(o.error)return m(o.error.message);r=await sb.from('profiles').update({approved:true}).eq('id',o.data.user.id)}
+  else if(k==='teacher'){const c2=window.supabase.createClient(LEARNSPHERE_CONFIG.SUPABASE_URL,LEARNSPHERE_CONFIG.SUPABASE_PUBLISHABLE_KEY,{auth:{persistSession:false,autoRefreshToken:false}}),o=await c2.auth.signUp({email:v('te'),password:$('#tp').value,options:{data:{full_name:v('tn')}}});if(o.error)return m(o.error.message);r=await sb.from('profiles').update({approved:true,active:true}).eq('id',o.data.user.id)}
   else{let url=v('mu')||null;const f=$('#mf').files[0];
    if(f){const p=`${ME.id}/${Date.now()}-${f.name.replace(/[^\w.\-]/g,'_')}`,u=await sb.storage.from('materials').upload(p,f);if(u.error)return m(u.error.message);url=sb.storage.from('materials').getPublicUrl(p).data.publicUrl}
    r=await sb.from('materials').insert({subject_id:v('ms')||null,title:v('mt'),kind:v('mk'),body:v('mb'),url})}
@@ -659,12 +659,12 @@ async function stuPortal(){await whoami();
   $('#sli').onclick=async()=>{const r=await sb.auth.signInWithPassword({email:$('#se').value.trim(),password:$('#sp').value});r.error?m(r.error.message):stuPortal()};
   $('#ssu').onclick=async()=>{const r=await sb.auth.signUp({email:$('#se').value.trim(),password:$('#sp').value,options:{data:{full_name:$('#sn').value.trim(),want:'student'}}});r.error?m(r.error.message):(r.data.session?stuPortal():m('Account created. Check your email to confirm, then log in.'))};go();return}
  if(!PROF||PROF.role!=='student'){app.innerHTML=crumb('Student')+'<div class="pcard">This area is for students. Teachers and admins use their own apps.<div class="pr"><button class="ghost" id="lo2">Log out</button></div></div>';$('#lo2').onclick=async()=>{await sb.auth.signOut();SID=null;stuPortal()};go();return}
- const pr=(await sb.from('progress').select('*').eq('student_id',ME.id).order('updated_at',{ascending:false})).data||[],tot=pr.reduce((a,x)=>a+x.total,0),sc=pr.reduce((a,x)=>a+x.score,0),pc=tot?Math.round(sc/tot*100):0;
+ const progressResult=await sb.from('progress').select('*').eq('student_id',ME.id).order('updated_at',{ascending:false});if(progressResult.error){app.innerHTML=crumb('Student')+'<div class="pcard">Your saved progress could not be retrieved: '+esc(progressResult.error.message)+'</div>';return}const pr=progressResult.data||[],tot=pr.reduce((a,x)=>a+x.total,0),sc=pr.reduce((a,x)=>a+x.score,0),pc=tot?Math.round(sc/tot*100):0;
  app.innerHTML=crumb('Student')+`<div class="pcard who">${AV(PROF.full_name||ME.email,72)}<div><b>${esc(PROF.full_name||ME.email)}</b><br><small>Student</small></div><button class="ghost" id="lo2">Log out</button></div>
  <div class="feat"><div>Quizzes done<b> ${pr.length}</b></div><div>Average score<b> ${pc}%</b></div></div>
  <div class="pcard wide"><h3>My progress</h3>${pr.length?`<ul class="pl">${pr.map(x=>`<li><span>${esc(x.subject_name)} - chapter ${x.chapter}: ${x.score}/${x.total}</span></li>`).join('')}</ul>`:'<p class="pe">Finish a quiz and your score will appear here.</p>'}<div class="pr"><button id="gl">Continue learning</button></div></div>`;
  $('#lo2').onclick=async()=>{await sb.auth.signOut();SID=null;stuPortal()};$('#gl').onclick=home;go()}
-const _frame9=frame;frame=function(s,ci,step,body){if(step==='done'&&SID){const m=/scored (\d+) out of (\d+)/.exec(body)||/(\d+)\/(\d+)/.exec(body);if(m)sb.from('progress').upsert({student_id:SID,subject:s.id,subject_name:s.n,chapter:ci+1,score:+m[1],total:+m[2],updated_at:new Date().toISOString()},{onConflict:'student_id,subject,chapter'}).then(()=>{})}return _frame9(s,ci,step,body)};
+const _frame9=frame;
 $('nav').insertAdjacentHTML('beforeend','<button id="nStu">Student App</button>');$('#nStu').onclick=stuPortal;
 
 /* ---- Attendance saved in your database (teacher/admin only) ---- */
@@ -678,13 +678,7 @@ attendance=function(){_at();if(!STAFF())return;const c=cls;
  if(!ldd[c]){ldd[c]=1;load()}};
 
 /* ---- Reports for teachers/admin ---- */
-const _po=portal;portal=async function(mode){await _po(mode);if(!ME||!PROF||!(PROF.role==='admin'||(PROF.role==='principal'&&PROF.active)||PROF.approved)||(mode==='admin'&&PROF.role!=='admin'&&PROF.role!=='principal'))return;
- const since=new Date(Date.now()-30*864e5).toISOString().slice(0,10),
- [st,pg,al]=await Promise.all([sb.from('profiles').select('id,full_name').eq('role','student'),sb.from('progress').select('student_id,score,total'),sb.from('attendance_log').select('class_no,status').gte('day',since)]);
- const S=st.data||[],P=pg.data||[],A=al.data||[];
- const rows=S.map(s=>{const p=P.filter(x=>x.student_id===s.id),t=p.reduce((a,x)=>a+x.total,0),k=p.reduce((a,x)=>a+x.score,0);return `<tr><td>${esc(s.full_name||'Student')}</td><td>${p.length}</td><td>${t?Math.round(k/t*100):0}%</td></tr>`}).join('');
- const ac=[1,2,3,4,5].map(c=>{const a=A.filter(x=>x.class_no===c);return `<tr><td>Class ${c}</td><td>${a.filter(x=>x.status==='present').length}</td><td>${a.filter(x=>x.status==='absent').length}</td></tr>`}).join('');
- app.insertAdjacentHTML('beforeend',`<div class="pgrid"><section class="pcard"><h3>Student progress</h3><table style="width:100%"><tr><th align="left">Student</th><th>Quizzes</th><th>Average</th></tr>${rows||'<tr><td colspan="3">No students yet.</td></tr>'}</table></section><section class="pcard"><h3>Attendance, last 30 days</h3><table style="width:100%"><tr><th align="left">Class</th><th>Present</th><th>Absent</th></tr>${ac}</table></section></div>`)};
+const _po=portal;
 
 /* ===================== v10 FIXES ===================== */
 /* tiny picture icons used inside maths (instead of emoji) */
@@ -763,4 +757,269 @@ authView=function(){loginView()};
 $('nav').insertAdjacentHTML('beforeend','<button id="nAcc">👤 Login</button>');$('#nAcc').onclick=route;whoami().then(updAcc);
 
 home();
+
+/* LearnSphere durable records: shared admin helpers */
+document.head.insertAdjacentHTML('beforeend','<style>.ls-record-metrics{display:grid;grid-template-columns:repeat(auto-fit,minmax(125px,1fr));gap:9px;margin:12px 0}.ls-record-metric{background:var(--soft);border-radius:15px;padding:12px;text-align:center}.ls-record-metric b{display:block;font-size:1.5rem;color:var(--navy)}.ls-record-tabs{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0}.ls-record-tabs button{padding:7px 13px;box-shadow:none;background:var(--soft);font-size:.9rem}.ls-record-tabs button.sel{background:var(--pink);color:#fff}.ls-record-table-wrap{overflow:auto;width:100%}.ls-record-table{width:100%;border-collapse:collapse;min-width:540px;font-size:.92rem}.ls-record-table th,.ls-record-table td{padding:9px 8px;border-bottom:1px solid #cfe3fa;text-align:left}.ls-record-table th{background:var(--soft);color:var(--navy)}.ls-record-table button{padding:5px 10px;font-size:.82rem;box-shadow:none}.ls-record-form{display:grid;grid-template-columns:repeat(auto-fit,minmax(155px,1fr));gap:8px;background:var(--soft);padding:12px;border-radius:16px;margin:12px 0;align-items:end}.ls-record-form label{font-weight:800;font-size:.9rem}.ls-record-form input,.ls-record-form select{display:block;width:100%;font:inherit;padding:8px 10px;border:2px solid #9cc7f5;border-radius:12px;background:var(--bg);color:var(--ink);margin:5px 0}.ls-record-note{font-size:.9rem;opacity:.8}.ls-record-error{padding:9px;background:#fff0ee;color:#a62020;border-radius:12px;margin:8px 0}.ls-att-head{display:flex;gap:10px;align-items:center;flex-wrap:wrap}.ls-att-head input,.ls-att-head select{font:inherit;padding:8px;border:2px solid #9cc7f5;border-radius:12px;background:var(--card);color:var(--ink)}.ls-att-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(275px,1fr));gap:9px;margin:12px 0}.ls-att-row{display:flex;align-items:center;gap:6px;flex-wrap:wrap;padding:10px;border:1px solid #cfe3fa;border-radius:14px}.ls-att-row strong{flex:1;min-width:90px}.ls-att-row button{padding:5px 9px;font-size:.78rem;box-shadow:none;background:var(--soft)}.ls-att-row button.sel{background:#b5f5bf;color:#164b27}.ls-record-status{min-height:24px;font-weight:800;margin:8px 0}</style>');
+let lsAdminData = null;
+let lsAdminTab = 'students';
+function lsRecordDate(v){
+ if(!v)return '—';
+ const d=new Date(v);
+ return Number.isNaN(d.getTime())?'—':d.toLocaleString();
+}
+function lsRecordClass(id,d){
+ const c=(d.classes||[]).find(x=>x.id===id);
+ return c?c.name:'Unassigned';
+}
+async function lsFetchRecords(){
+ const requests=[
+  ['students',sb.from('students').select('*').order('roll_number')],
+  ['profiles',sb.from('profiles').select('id,full_name,role,approved,active,created_at,student_record_id').order('created_at',{ascending:false})],
+  ['classes',sb.from('classes').select('*').order('grade_level')],
+  ['subjects',sb.from('subjects').select('*').order('created_at',{ascending:false})],
+  ['materials',sb.from('materials').select('*').order('created_at',{ascending:false})],
+  ['sessions',sb.from('attendance_sessions').select('*').order('attendance_date',{ascending:false}).limit(100)],
+  ['attendance',sb.from('attendance_records').select('*').limit(2000)],
+  ['progress',sb.from('progress').select('*').order('updated_at',{ascending:false}).limit(2000)],
+  ['lessons',sb.from('lessons').select('*').order('created_at',{ascending:false}).limit(1000)],
+  ['scenes',sb.from('lesson_scenes').select('*').limit(2000)],
+  ['lessonProgress',sb.from('lesson_progress').select('*').order('started_at',{ascending:false}).limit(1000)],
+  ['quizResults',sb.from('quiz_results').select('*').order('created_at',{ascending:false}).limit(1000)],
+  ['teacherAssignments',sb.from('teacher_assignments').select('*').limit(1000)],
+  ['classAssignments',sb.from('class_teacher_assignments').select('*').limit(1000)]
+ ];
+ const settled=await Promise.all(requests.map(x=>x[1]));
+ const data={errors:[]};
+ requests.forEach((q,i)=>{
+  const r=settled[i];
+  data[q[0]]=r.data||[];
+  if(r.error)data.errors.push(q[0]+': '+r.error.message);
+ });
+ return data;
+}
+function lsRecordMetrics(d){
+ const teachers=d.profiles.filter(p=>p.role==='teacher').length;
+ const studentAccounts=d.profiles.filter(p=>p.role==='student').length;
+ const academicProgress=d.progress.length+d.quizResults.length+d.lessonProgress.length;
+ return '<div class="ls-record-metrics">'
+ +'<div class="ls-record-metric"><b>'+d.students.length+'</b>School students</div>'
+ +'<div class="ls-record-metric"><b>'+teachers+'</b>Teacher accounts</div>'
+ +'<div class="ls-record-metric"><b>'+studentAccounts+'</b>Student logins</div>'
+ +'<div class="ls-record-metric"><b>'+d.classes.length+'</b>Classes</div>'
+ +'<div class="ls-record-metric"><b>'+d.subjects.length+'</b>Subjects</div>'
+ +'<div class="ls-record-metric"><b>'+d.materials.length+'</b>Materials</div>'
+ +'<div class="ls-record-metric"><b>'+d.sessions.length+'</b>Attendance days</div>'
+ +'<div class="ls-record-metric"><b>'+academicProgress+'</b>Progress / quiz records</div>'
+ +'</div>';
+}
+function lsRecordTabs(){
+ const tabs=[
+  ['students','👧 Student register'],
+  ['accounts','🔐 Student logins'],
+  ['teachers','👩‍🏫 Teachers'],
+  ['attendance','📋 Attendance history'],
+  ['progress','⭐ Progress & quizzes'],
+  ['academic','📚 Academic records']
+ ];
+ return tabs.map(t=>'<button data-ls-tab="'+t[0]+'" class="'+(lsAdminTab===t[0]?'sel':'')+'">'+t[1]+'</button>').join('');
+}
+
+function lsRecordStudents(d){
+ const options=d.classes.map(c=>'<option value="'+c.id+'">'+esc(c.name)+'</option>').join('');
+ const rows=d.students.map(s=>'<tr><td>'+esc(s.full_name)+'</td><td>'+s.roll_number+'</td><td>'+esc(lsRecordClass(s.class_id,d))+'</td><td>'+(s.active?'Active':'Inactive')+'</td><td><button data-ls-active="'+s.id+'" data-next="'+(!s.active)+'">'+(s.active?'Deactivate':'Reactivate')+'</button></td></tr>').join('');
+ return '<h3>School student register</h3><p class="ls-record-note">These are the school roster records. Deactivate a student to preserve old attendance and progress history.</p><div class="ls-record-form"><div><label>Student name</label><input id="lsStudentName" placeholder="Full name"></div><div><label>Roll number</label><input id="lsStudentRoll" type="number" min="1" step="1" placeholder="Roll number"></div><div><label>Class</label><select id="lsStudentClass">'+options+'</select></div><div><button id="lsAddStudent">Save student</button></div></div><div class="ls-record-table-wrap"><table class="ls-record-table"><thead><tr><th>Name</th><th>Roll</th><th>Class</th><th>Status</th><th>Action</th></tr></thead><tbody>'+(rows||'<tr><td colspan="5">No school student records found.</td></tr>')+'</tbody></table></div>';
+}
+function lsRecordAccounts(d){
+ const profiles=d.profiles.filter(p=>p.role==='student');
+ const linked=new Set(profiles.map(p=>p.student_record_id).filter(Boolean));
+ const rows=profiles.map(p=>{
+  const choices=d.students.filter(s=>!linked.has(s.id)||p.student_record_id===s.id).map(s=>'<option value="'+s.id+'" '+(p.student_record_id===s.id?'selected':'')+'>'+esc(s.full_name)+' · '+esc(lsRecordClass(s.class_id,d))+' · Roll '+s.roll_number+'</option>').join('');
+  const record=d.students.find(s=>s.id===p.student_record_id);
+  return '<tr><td>'+esc(p.full_name||'Student')+'</td><td>'+esc(record?record.full_name+' · '+lsRecordClass(record.class_id,d):'Not linked')+'</td><td>'+lsRecordDate(p.created_at)+'</td><td><select data-ls-link="'+p.id+'" style="font:inherit;padding:6px;border:1px solid #9cc7f5;border-radius:9px"><option value="">Not linked</option>'+choices+'</select></td></tr>';
+ }).join('');
+ return '<h3>Student login accounts</h3><p class="ls-record-note">Link a student login to the matching school roster student. This lets the progress report show the correct student name.</p><div class="ls-record-table-wrap"><table class="ls-record-table"><thead><tr><th>Login name</th><th>Linked school student</th><th>Created</th><th>Link account</th></tr></thead><tbody>'+(rows||'<tr><td colspan="4">No student login profiles found.</td></tr>')+'</tbody></table></div>';
+}
+function lsRecordTeachers(d){
+ const rows=d.profiles.filter(p=>p.role==='teacher').map(p=>{
+  const ready=!!p.approved&&!!p.active;
+  return '<tr><td>'+esc(p.full_name||'Teacher')+'</td><td>'+(ready?'Active and approved':p.approved?'Approved, inactive':'Waiting for approval')+'</td><td>'+lsRecordDate(p.created_at)+'</td><td><button data-ls-teacher="'+p.id+'" data-enable="'+(!ready)+'">'+(ready?'Disable access':'Approve and activate')+'</button></td></tr>';
+ }).join('');
+ return '<h3>Teacher accounts</h3><p class="ls-record-note">Approved and active status are managed together. Disabled teacher accounts remain stored.</p><div class="ls-record-table-wrap"><table class="ls-record-table"><thead><tr><th>Teacher</th><th>Access</th><th>Created</th><th>Action</th></tr></thead><tbody>'+(rows||'<tr><td colspan="4">No teacher accounts found.</td></tr>')+'</tbody></table></div>';
+}
+function lsRecordAttendance(d){
+ const by={};
+ d.attendance.forEach(r=>{(by[r.session_id]||(by[r.session_id]=[])).push(r)});
+ const rows=d.sessions.map(s=>{
+  const a=by[s.id]||[],counts={present:0,absent:0,on_leave:0,late:0,excused:0};
+  a.forEach(x=>{if(counts[x.status]!==undefined)counts[x.status]++});
+  return '<tr><td>'+esc(lsRecordClass(s.class_id,d))+'</td><td>'+esc(s.attendance_date)+'</td><td>'+a.length+'</td><td>'+counts.present+'</td><td>'+counts.absent+'</td><td>'+counts.on_leave+'</td><td>'+counts.late+'</td><td>'+counts.excused+'</td></tr>';
+ }).join('');
+ return '<div class="records-actions"><h3 style="margin-right:auto">Attendance history</h3><button id="lsOpenAttendance">Open register</button></div><p class="ls-record-note">Saved against permanent student IDs. The latest 100 class/date sessions are listed.</p><div class="ls-record-table-wrap"><table class="ls-record-table"><thead><tr><th>Class</th><th>Date</th><th>Marked</th><th>Present</th><th>Absent</th><th>Leave</th><th>Late</th><th>Excused</th></tr></thead><tbody>'+(rows||'<tr><td colspan="8">No attendance records saved yet.</td></tr>')+'</tbody></table></div>';
+}
+function lsRecordProgress(d){
+ const profiles={};d.profiles.forEach(p=>profiles[p.id]=p);
+ const students={};d.students.forEach(s=>students[s.id]=s);
+ const rows=d.progress.map(p=>{
+  const profile=profiles[p.student_id],record=profile&&students[profile.student_record_id];
+  return '<tr><td>'+esc(record?record.full_name:(profile&&profile.full_name)||'Student')+'</td><td>'+esc(p.subject_name||p.subject)+'</td><td>'+p.chapter+'</td><td>'+p.score+'/'+p.total+'</td><td>'+lsRecordDate(p.updated_at)+'</td></tr>';
+ }).join('');
+ const quizzes=d.quizResults.map(q=>'<tr><td>'+esc(q.team_name||'—')+'</td><td>'+esc(q.game_name||'Quiz')+'</td><td>'+q.score+'/'+q.total_questions+'</td><td>'+lsRecordDate(q.created_at)+'</td></tr>').join('');
+ const activity=d.lessonProgress.map(p=>'<tr><td>'+esc(lsRecordClass(p.class_id,d))+'</td><td>'+esc(p.status)+'</td><td>'+lsRecordDate(p.started_at)+'</td><td>'+lsRecordDate(p.completed_at)+'</td></tr>').join('');
+ return '<h3>Student quiz progress</h3><div class="ls-record-table-wrap"><table class="ls-record-table"><thead><tr><th>Student</th><th>Subject</th><th>Chapter</th><th>Score</th><th>Saved</th></tr></thead><tbody>'+(rows||'<tr><td colspan="5">No student quiz progress saved yet.</td></tr>')+'</tbody></table></div><h3 style="margin-top:18px">Class quiz results</h3><div class="ls-record-table-wrap"><table class="ls-record-table"><thead><tr><th>Team</th><th>Quiz</th><th>Score</th><th>Date</th></tr></thead><tbody>'+(quizzes||'<tr><td colspan="4">No class quiz results saved yet.</td></tr>')+'</tbody></table></div><h3 style="margin-top:18px">Lesson activity</h3><div class="ls-record-table-wrap"><table class="ls-record-table"><thead><tr><th>Class</th><th>Status</th><th>Started</th><th>Completed</th></tr></thead><tbody>'+(activity||'<tr><td colspan="4">No lesson activity saved yet.</td></tr>')+'</tbody></table></div>';
+}
+function lsRecordAcademic(d){
+ const classes=d.classes.map(c=>'<tr><td>'+esc(c.name)+'</td><td>'+(c.grade??c.grade_level)+'</td><td>'+d.students.filter(s=>s.class_id===c.id).length+'</td><td>'+(c.active===false?'Inactive':'Active')+'</td></tr>').join('');
+ const subjects=d.subjects.map(s=>'<tr><td>'+esc(s.name)+'</td><td>'+esc(lsRecordClass(s.class_id,d))+'</td><td>'+esc((d.profiles.find(p=>p.id===s.teacher_id)||{}).full_name||'Unassigned')+'</td></tr>').join('');
+ const materials=d.materials.map(m=>'<tr><td>'+esc(m.title)+'</td><td>'+esc(m.kind||'note')+'</td><td>'+esc((d.subjects.find(s=>s.id===m.subject_id)||{}).name||'Unassigned')+'</td><td>'+lsRecordDate(m.created_at)+'</td></tr>').join('');
+ const lessons=d.lessons.map(l=>'<tr><td>'+esc(l.title)+'</td><td>'+esc(lsRecordClass((d.subjects.find(s=>s.id===l.subject_id)||{}).class_id,d))+'</td><td>'+(l.published?'Published':'Draft')+'</td></tr>').join('');
+ return '<h3>Classes</h3><div class="ls-record-table-wrap"><table class="ls-record-table"><thead><tr><th>Class</th><th>Grade</th><th>Students</th><th>Status</th></tr></thead><tbody>'+(classes||'<tr><td colspan="4">No classes.</td></tr>')+'</tbody></table></div><h3 style="margin-top:18px">Subjects</h3><div class="ls-record-table-wrap"><table class="ls-record-table"><thead><tr><th>Subject</th><th>Class</th><th>Teacher</th></tr></thead><tbody>'+(subjects||'<tr><td colspan="3">No subjects.</td></tr>')+'</tbody></table></div><h3 style="margin-top:18px">Learning materials</h3><div class="ls-record-table-wrap"><table class="ls-record-table"><thead><tr><th>Material</th><th>Type</th><th>Subject</th><th>Created</th></tr></thead><tbody>'+(materials||'<tr><td colspan="4">No materials.</td></tr>')+'</tbody></table></div><h3 style="margin-top:18px">Structured lessons</h3><p class="ls-record-note">'+d.lessons.length+' lessons · '+d.scenes.length+' scenes · '+d.teacherAssignments.length+' subject assignments · '+d.classAssignments.length+' class-teacher assignments.</p><div class="ls-record-table-wrap"><table class="ls-record-table"><thead><tr><th>Lesson</th><th>Class</th><th>Publication</th></tr></thead><tbody>'+(lessons||'<tr><td colspan="3">No lessons saved.</td></tr>')+'</tbody></table></div>';
+}
+
+function lsDrawAdminTab(){
+ const root=$('#lsRecordContent');if(!root||!lsAdminData)return;
+ const draw={students:lsRecordStudents,accounts:lsRecordAccounts,teachers:lsRecordTeachers,attendance:lsRecordAttendance,progress:lsRecordProgress,academic:lsRecordAcademic};
+ root.innerHTML=draw[lsAdminTab](lsAdminData);
+ $('#lsRecordTabs').innerHTML=lsRecordTabs();
+ lsBindAdminActions();
+}
+async function lsRefreshAdmin(tab){
+ if(tab)lsAdminTab=tab;
+ const root=$('#lsRecordHub');if(!root)return;
+ $('#lsRecordContent').innerHTML='<p class="ls-record-note">Retrieving saved records…</p>';
+ lsAdminData=await lsFetchRecords();
+ $('#lsRecordMetrics').innerHTML=lsRecordMetrics(lsAdminData);
+ $('#lsRecordErrors').innerHTML=lsAdminData.errors.length?'<div class="ls-record-error">Some records could not be retrieved: '+lsAdminData.errors.map(esc).join(' · ')+'</div>':'';
+ lsDrawAdminTab();
+}
+function lsBindAdminActions(){
+ app.querySelectorAll('[data-ls-tab]').forEach(b=>b.onclick=()=>{lsAdminTab=b.dataset.lsTab;lsDrawAdminTab()});
+ const add=$('#lsAddStudent');
+ if(add)add.onclick=async()=>{
+  const name=$('#lsStudentName').value.trim(),roll=Number($('#lsStudentRoll').value),classId=$('#lsStudentClass').value;
+  if(!name||!Number.isInteger(roll)||roll<1||!classId){alert('Enter a student name, positive roll number and class.');return}
+  add.disabled=true;add.textContent='Saving…';
+  const r=await sb.from('students').insert({full_name:name,roll_number:roll,class_id:classId,active:true});
+  if(r.error){alert('Student was not saved: '+r.error.message);add.disabled=false;add.textContent='Save student';return}
+  await lsRefreshAdmin('students');
+ };
+ app.querySelectorAll('[data-ls-active]').forEach(b=>b.onclick=async()=>{
+  b.disabled=true;
+  const r=await sb.from('students').update({active:b.dataset.next==='true'}).eq('id',b.dataset.lsActive);
+  if(r.error){alert('Student status was not saved: '+r.error.message);b.disabled=false;return}
+  await lsRefreshAdmin('students');
+ });
+ app.querySelectorAll('[data-ls-link]').forEach(s=>s.onchange=async()=>{
+  s.disabled=true;
+  const r=await sb.from('profiles').update({student_record_id:s.value||null}).eq('id',s.dataset.lsLink);
+  if(r.error){alert('Student account link was not saved: '+r.error.message);s.disabled=false;return}
+  await lsRefreshAdmin('accounts');
+ });
+ app.querySelectorAll('[data-ls-teacher]').forEach(b=>b.onclick=async()=>{
+  b.disabled=true;const enable=b.dataset.enable==='true';
+  const r=await sb.from('profiles').update({approved:enable,active:enable}).eq('id',b.dataset.lsTeacher);
+  if(r.error){alert('Teacher access was not updated: '+r.error.message);b.disabled=false;return}
+  await lsRefreshAdmin('teachers');
+ });
+ const open=$('#lsOpenAttendance');if(open)open.onclick=()=>attendance();
+}
+async function lsAttachAdminRecords(){
+ const old=$('#lsRecordHub');if(old)old.remove();
+ app.insertAdjacentHTML('beforeend','<section class="pcard" id="lsRecordHub"><div class="records-actions"><div><h2 style="margin:0;color:var(--navy)">🗂 Complete school records</h2><p class="ls-record-note">Saved records from Supabase. Use Refresh to retrieve the latest database version.</p></div><button class="ghost" id="lsRecordRefresh">↻ Refresh records</button></div><div id="lsRecordMetrics"></div><div id="lsRecordErrors"></div><div class="ls-record-tabs" id="lsRecordTabs"></div><div id="lsRecordContent">Loading…</div></section>');
+ $('#lsRecordRefresh').onclick=()=>lsRefreshAdmin();
+ await lsRefreshAdmin('students');
+}
+const __lsPreviousPortal=portal;
+portal=async function(mode){
+ await __lsPreviousPortal(mode);
+ if(mode==='admin'&&ME&&PROF&&(PROF.role==='admin'||(PROF.role==='principal'&&PROF.active)))await lsAttachAdminRecords();
+};
+
+function lsTodayKarachi(){
+ const parts=new Intl.DateTimeFormat('en-GB',{timeZone:'Asia/Karachi',year:'numeric',month:'2-digit',day:'2-digit'}).formatToParts(new Date());
+ const p={};parts.forEach(x=>p[x.type]=x.value);
+ return p.year+'-'+p.month+'-'+p.day;
+}
+attendance=async function(){
+ await whoami();
+ if(!STAFF()){
+  app.innerHTML=crumb('Attendance')+'<section class="pcard auth"><h2>Teacher / Admin login required</h2><p>Only approved school staff can mark attendance.</p><button id="lsAttendanceLogin">Log in</button></section>';
+  $('#lsAttendanceLogin').onclick=route;go();return;
+ }
+ const cr=await sb.from('classes').select('id,name,grade,grade_level').order('grade_level');
+ if(cr.error){app.innerHTML=crumb('Attendance')+'<div class="pcard ls-record-error">Classes could not be loaded: '+esc(cr.error.message)+'</div>';return}
+ const classes=cr.data||[];
+ if(!classes.length){app.innerHTML=crumb('Attendance')+'<div class="pcard">No classes are available.</div>';return}
+ let selected=classes.find(c=>(c.grade??c.grade_level)===cls)||classes[0];
+ let date=lsTodayKarachi(),students=[],marks={},message='';
+ async function loadAttendance(){
+  const roster=await sb.from('students').select('id,full_name,roll_number,class_id,active').eq('class_id',selected.id).eq('active',true).order('roll_number');
+  if(roster.error){students=[];marks={};message='Student roster could not be loaded: '+roster.error.message;drawAttendance();return}
+  students=roster.data||[];marks={};
+  const session=await sb.from('attendance_sessions').select('id').eq('class_id',selected.id).eq('attendance_date',date).maybeSingle();
+  if(session.error){message='Saved attendance session could not be loaded: '+session.error.message;drawAttendance();return}
+  if(session.data){
+   const saved=await sb.from('attendance_records').select('student_id,status').eq('session_id',session.data.id);
+   if(saved.error){message='Attendance marks could not be loaded: '+saved.error.message;drawAttendance();return}
+   (saved.data||[]).forEach(x=>{marks[x.student_id]=x.status});
+   message='Saved attendance retrieved for '+date+'.';
+  }else message='No attendance has been saved for this class and date yet.';
+  drawAttendance();
+ }
+ function drawAttendance(){
+  const label={present:'Present',absent:'Absent',on_leave:'Leave',late:'Late',excused:'Excused'};
+  const counts={present:0,absent:0,on_leave:0,late:0,excused:0,unmarked:0};
+  students.forEach(s=>{const v=marks[s.id];if(v&&counts[v]!==undefined)counts[v]++;else counts.unmarked++});
+  const rows=students.map(s=>{
+   const btns=Object.keys(label).map(k=>'<button data-ls-att-student="'+s.id+'" data-ls-att-value="'+k+'" class="'+(marks[s.id]===k?'sel':'')+'">'+label[k]+'</button>').join('');
+   return '<div class="ls-att-row"><strong>'+esc(s.full_name)+' <small>· Roll '+s.roll_number+'</small></strong>'+btns+'</div>';
+  }).join('');
+  app.innerHTML=crumb('Attendance')+'<section class="pcard"><div class="ls-att-head"><label>Class <select id="lsAttendanceClass">'+classes.map(c=>'<option value="'+c.id+'" '+(c.id===selected.id?'selected':'')+'>'+esc(c.name)+'</option>').join('')+'</select></label><label>Date <input id="lsAttendanceDate" type="date" max="'+lsTodayKarachi()+'" value="'+date+'"></label><button class="ghost" id="lsReloadAttendance">Load saved</button></div><p class="ls-record-note">Each mark is saved against the permanent student record, class and date. Past dates can be retrieved again.</p>'
+   +(students.length?'<div class="records-actions"><button id="lsAllPresent">✅ All present</button><button id="lsSaveAttendance">💾 Save attendance</button></div>':'<div class="ls-record-error">No active students in this class. Add them from Admin → Complete school records → Student register.</div>')
+   +'<div class="ls-att-grid">'+rows+'</div><div class="feat"><div>Present<b>'+counts.present+'</b></div><div>Absent<b>'+counts.absent+'</b></div><div>Leave<b>'+counts.on_leave+'</b></div><div>Late<b>'+counts.late+'</b></div><div>Excused<b>'+counts.excused+'</b></div><div>Unmarked<b>'+counts.unmarked+'</b></div></div><div id="lsAttendanceStatus" class="ls-record-status">'+esc(message)+'</div></section>';
+  $('#lsAttendanceClass').onchange=async e=>{selected=classes.find(c=>c.id===e.target.value)||classes[0];cls=selected.grade??selected.grade_level;await loadAttendance()};
+  $('#lsAttendanceDate').onchange=async e=>{if(e.target.value){date=e.target.value;await loadAttendance()}};
+  $('#lsReloadAttendance').onclick=loadAttendance;
+  app.querySelectorAll('[data-ls-att-student]').forEach(b=>b.onclick=()=>{marks[b.dataset.lsAttStudent]=b.dataset.lsAttValue;drawAttendance()});
+  const all=$('#lsAllPresent');
+  if(all)all.onclick=()=>{students.forEach(s=>marks[s.id]='present');message='All students marked present. Press Save attendance to store these marks.';drawAttendance()};
+  const save=$('#lsSaveAttendance');
+  if(save)save.onclick=async()=>{
+   const chosen=students.filter(s=>marks[s.id]);
+   if(!chosen.length){message='Mark at least one student first.';drawAttendance();return}
+   save.disabled=true;save.textContent='Saving…';
+   const now=new Date().toISOString();
+   const writeSession=await sb.from('attendance_sessions').upsert({class_id:selected.id,attendance_date:date,marked_by:ME.id,updated_at:now},{onConflict:'class_id,attendance_date'}).select('id').single();
+   if(writeSession.error){message='Attendance session was not saved: '+writeSession.error.message;drawAttendance();return}
+   const payload=chosen.map(s=>({session_id:writeSession.data.id,student_id:s.id,status:marks[s.id],marked_by:ME.id,marked_at:now,updated_at:now}));
+   const writeMarks=await sb.from('attendance_records').upsert(payload,{onConflict:'session_id,student_id'}).select('id');
+   if(writeMarks.error){message='Attendance marks were not saved: '+writeMarks.error.message;drawAttendance();return}
+   message='✅ Saved '+writeMarks.data.length+' attendance marks for '+date+'.';
+   await loadAttendance();
+   const status=$('#lsAttendanceStatus');if(status)status.textContent=message;
+  };
+ }
+ await loadAttendance();
+};
+
+const __lsFrameBeforeProgressSave=frame;
+frame=function(s,ci,step,body){
+ __lsFrameBeforeProgressSave(s,ci,step,body);
+ if(step!=='done')return;
+ const match=/You scored\s+(\d+)\s+out of\s+(\d+)/i.exec(body||'')||/سکور:\s*(\d+)\s*\/\s*(\d+)/.exec(body||'');
+ if(!match)return;
+ const card=app.querySelector('.qcard');
+ if(!SID){
+  if(card)card.insertAdjacentHTML('beforeend','<p class="ls-record-note">Log in with a student account to save this result to your school record.</p>');
+  return;
+ }
+ if(card)card.insertAdjacentHTML('beforeend','<p class="ls-record-status" id="lsProgressStatus">Saving your progress…</p>');
+ sb.from('progress').upsert({student_id:SID,subject:s.id,subject_name:s.n,chapter:ci+1,score:Number(match[1]),total:Number(match[2]),updated_at:new Date().toISOString()},{onConflict:'student_id,subject,chapter'}).select('id').single().then(result=>{
+  const el=$('#lsProgressStatus');
+  if(el)el.textContent=result.error?'Quiz finished, but progress could not be saved: '+result.error.message:'✅ Progress saved to your student account.';
+ }).catch(error=>{
+  const el=$('#lsProgressStatus');
+  if(el)el.textContent='Progress could not be saved: '+(error.message||String(error));
+ });
+};
+
 </script></body></html>
