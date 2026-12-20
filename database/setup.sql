@@ -57,7 +57,7 @@ drop policy if exists "progress insert" on public.progress;
 drop policy if exists "progress update" on public.progress;
 create policy "progress read" on public.progress for select using (student_id=(select auth.uid()) or (select public.is_staff()));
 create policy "progress insert" on public.progress for insert with check (student_id=(select auth.uid()));
-create policy "progress update" on public.progress for update using (student_id=auth.uid()) with check (student_id=(select auth.uid()));
+create policy "progress update" on public.progress for update using (student_id=(select auth.uid())) with check (student_id=(select auth.uid()));
 
 drop policy if exists "attendance staff" on public.attendance_log;
 create policy "attendance staff" on public.attendance_log for all using ((select public.is_staff())) with check ((select public.is_staff()));
