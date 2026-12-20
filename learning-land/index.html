@@ -583,7 +583,7 @@ async function checkConn(){
    if(/invalid api key|jwt/i.test(detail))return set('bad','Invalid API key',err.message);
    return set('warn','Database check failed',err.message||'A required table returned an error.');
   }
-  set('ok','Connected','Supabase Auth and all required LearnSphere tables are reachable.');
+  set('ok','Connected',session?'Supabase Auth and all LearnSphere tables are reachable.':'Supabase Auth and public classroom tables are reachable. Sign in to verify private profile, progress and attendance access.');
  }catch(e){
   const msg=e?.name==='AbortError'?'Connection timed out after 9 seconds.':(e?.message||String(e));
   set('bad','Not connected',msg+' Check internet, project status, URL and publishable key.');
